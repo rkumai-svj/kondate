@@ -380,8 +380,8 @@ function cookView(){
     }).join("");
 }
 function dishView(){
-  const q = ls.get("q", ""), kd = ls.get("kind", "すべて");
-  const list = S.dishes.filter(d => (kd === "すべて" || kindOf(d) === kd) && (!q || d.name.includes(q) || (d.cat || "").includes(q) || S.ing.some(g => g.dish === d.id && g.name.includes(q)))
+  const q = ls.get("q", ""), kd = ls.get("kind", "すべて"), fl = ls.get("flag", "");
+  const list = S.dishes.filter(d => (kd === "すべて" || kindOf(d) === kd) && (!fl || d[fl]) && (!q || d.name.includes(q) || (d.cat || "").includes(q) || S.ing.some(g => g.dish === d.id && g.name.includes(q)))
 );
   $("sb").textContent = `レパートリー ${S.dishes.length}品・作ったことない ${S.dishes.filter(d => d.new && !num(d.count)).length}品`;
   const sk = skipM ? skipOf(skipM) : null;
@@ -391,6 +391,7 @@ function dishView(){
   return inputCard() + (draft || skipM ? "" : `<button class="btn" data-a="newDish">＋ 新しい料理を入れる（声・本の写真）</button>`) + head +
     `<input id="q" placeholder="料理名・材料・種類で探す（例：厚揚げ、鶏肉）" value="${esc(q)}">
     <div class="row" style="margin:8px 0">${["すべて", ...PARTS].map(c => `<button class="chip ${c === kd ? "" : "gray"}" data-a="kind" data-v="${c}">${c} ${c === "すべて" ? S.dishes.length : S.dishes.filter(d => kindOf(d) === c).length}</button>`).join("")}</div>
+    <div class="row" style="margin:0 0 8px">${[["bento", "お弁当OK"], ["want", "作りたい"]].map(([k, t]) => `<button class="chip ${k === fl ? "yolk" : "gray"}" data-a="flag" data-v="${k}">${t} ${S.dishes.filter(d => d[k]).length}</button>`).join("")}</div>
     <div class="list">${list.map((d, i) => { const ph = JSON.parse(d.photos || "[]")[0]; return `<div class="card item" tabindex="0" data-a="open" data-id="${d.id}"${sk && sk.has(d.id) ? ' style="opacity:.45"' : ""}>
       <div class="ph" style="background-color:${C[i % C.length]};${ph ? `background-image:url('${thumb(ph, 200)}')` : ""}">${ph ? "" : esc(d.name[0])}</div>
       <div style="min-width:0"><div class="dish">${esc(d.name)}</div><div class="meta">${kindOf(d)}・${esc(d.cat)}${minsTxt(d) ? "・" + minsTxt(d) : ""}${d.est ? "・推定" : ""}</div></div>
@@ -519,6 +520,7 @@ const A = {
     const v = [...s].join(","); S.settings["skip_" + skipM] = v; render(); api("skip", { month: skipM, value: v }).then(render, () => {}) },
   cat: e => { ls.set("cat", e.dataset.v); render() },
   kind: e => { ls.set("kind", e.dataset.v); ls.set("cat", "すべて"); render() },
+  flag: e => { ls.set("flag", ls.get("flag", "") === e.dataset.v ? "" : e.dataset.v); render() },
   setKind: e => { const d = dishOf(cur); d.kind = e.dataset.v; render(); api("setKind", { kinds: { [d.id]: d.kind } }).then(render, () => {}) },
   want: () => { const d = dishOf(cur); withBusy(() => api("apply", { data: { dishes: [dishPayload(d, { want: !d.want })] }, est: !!d.est })) },
   star: e => { if (edit){ grab(); edit.stars = +e.dataset.v; return render() } const d = dishOf(cur); d.stars = e.dataset.v; render(); api("apply", { data: { dishes: [dishPayload(d)] }, est: !!d.est }).then(render, () => {}) },
