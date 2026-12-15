@@ -288,6 +288,8 @@ function setupView(){
 let wk0 = null, wkMode = "week", mon0 = null, dragEnd = 0;
 const addD = (s, n) => { const d = new Date(s + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) };
 const sunOf = s => addD(s, -new Date(s + "T00:00:00Z").getUTCDay());
+// 手順＋スプシで入れた時間・火加減（あれば）
+const stepLi = d => { const t = JSON.parse(d.steps || "[]"), x = (() => { try { return JSON.parse(d.stepx || "[]") } catch (_) { return [] } })(); return t.map((s, i) => { const m = x[i] || {}, tag = [m.mins ? m.mins + "分" : "", m.heat || ""].filter(Boolean).join("・"); return `<li>${esc(s)}${tag ? ` <span class="chip yolk">${esc(tag)}</span>` : ""}</li>` }).join("") };
 const OFF = "作らない（外食・買う）", isOff = p => !!p && String(p.dish || "").startsWith("作らない");
 const blankDay = dt => ({ date: dt, dish: "", sides: "", soup: "", rice: "白米", bento: "", big: "", status: "確定", _new: 1 }); // _new＝まだ裏側に無い日（送る時に米も送る）
 const dropNew = keep => { S.plan = S.plan.filter(p => !p._new || p.date === keep) }; // 選ばずに閉じた空の日は手元から外す
@@ -423,7 +425,7 @@ function cookView(){
       const done = S.made.some(m => m.dish === d.id && m.date === ymd(new Date()));
       return `<div class="card"><div class="row between"><span><span class="meta">${x.label}</span>　<b style="font-size:18px">${esc(d.name)}</b></span><span class="meta">${minsTxt(d)}</span></div>
         <table style="margin-top:6px">${ing.map(g => `<tr><td>${esc(g.name)}</td><td>${esc(g.qty)}${esc(g.unit)}${k} ${have(g.name) || (g.group === "調味料" && !S.stock.some(x => x.name === g.name)) ? "" : '<span class="chip warn">ない</span>'}</td></tr>`).join("")}</table>
-        ${steps.length ? `<ol class="steps" style="margin-top:8px">${steps.map(t => `<li>${esc(t)}</li>`).join("")}</ol>` : ""}
+        ${steps.length ? `<ol class="steps" style="margin-top:8px">${stepLi(d)}</ol>` : ""}
         ${done ? '<p class="chip" style="display:inline-block">今日作った</p>' : `<div class="row" style="margin-top:8px;flex-wrap:nowrap"><input id="mins_${d.id}" type="number" inputmode="numeric" placeholder="かかった分" style="width:110px"><button class="btn small" data-a="made" data-id="${d.id}">作った</button><button class="btn ghost small" data-a="made" data-id="${d.id}" data-photo="1">写真で</button></div>`}
       </div>`;
     }).join("");
@@ -470,7 +472,7 @@ function grab(){
   document.querySelectorAll("[data-ig]").forEach(x => edit.ing[+x.dataset.ig][x.dataset.f] = x.value);
   document.querySelectorAll("[data-st]").forEach(x => edit.steps[+x.dataset.st] = x.value);
 }
-const dishPayload = (d, over = {}) => ({ ...d, bento: !!d.bento, freeze: !!d.freeze, want: !!d.want, steps: JSON.parse(d.steps || "[]"), ingredients: S.ing.filter(g => g.dish === d.id), ...over });
+const dishPayload = (d, over = {}) => ({ ...d, bento: !!d.bento, freeze: !!d.freeze, want: !!d.want, steps: undefined, stepx: undefined, ingredients: S.ing.filter(g => g.dish === d.id), ...over });
 function detailView(){
   const d = dishOf(cur); if (!d){ view = "dish"; return dishView() }
   $("sb").textContent = d.name;
@@ -487,7 +489,7 @@ function detailView(){
     <div class="card row between"><div><div class="meta">最後に作った日</div><b>${d.last ? md(d.last) + "（" + wd(d.last) + "）" : "まだ"}</b></div><div><div class="meta">作った回数</div><b>${num(d.count)}回</b></div><div><div class="meta">調理時間${minsOf(d).real ? "（実績）" : "（推定）"}</div><b>${minsOf(d).m || "—"}分</b></div><div><div class="meta">1人分</div><b>${num(d.kcal) || "—"} kcal</b></div></div>
     ${d.kcal ? `<div class="card"><p class="h2">PFC（1人分）</p><div class="pfc"><i style="width:${pf[0] / t * 100}%;background:var(--p)"></i><i style="width:${pf[1] / t * 100}%;background:var(--f)"></i><i style="width:${pf[2] / t * 100}%;background:var(--c)"></i></div><div class="legend" style="margin-top:4px">P ${d.p}g ・ F ${d.f}g ・ C ${d.c}g</div></div>` : ""}
     <div class="card"><p class="h2">材料（${num(d.servings) || 2}人分）</p><table>${ing.map(g => `<tr><td>${esc(g.name)}</td><td>${esc(g.qty)}${esc(g.unit)} ${have(g.name) ? '<span class="chip">冷蔵庫</span>' : '<span class="chip warn">買う</span>'}</td></tr>`).join("") || '<tr><td class="meta">まだありません</td><td></td></tr>'}</table></div>
-    <div class="card"><p class="h2">作り方</p>${steps.length ? `<ol class="steps">${steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>` : '<p class="meta">まだありません。「直す」で足せます</p>'}${d.source ? `<p class="meta">出典：${esc(d.source)}</p>` : ""}</div>
+    <div class="card"><p class="h2">作り方</p>${steps.length ? `<ol class="steps">${stepLi(d)}</ol>` : '<p class="meta">まだありません。「直す」で足せます</p>'}${d.source ? `<p class="meta">出典：${esc(d.source)}</p>` : ""}</div>
     ${photos.length ? `<div class="card"><div class="row between"><p class="h2" style="margin:0">写真</p><span class="meta">${photos.length}枚</span></div><div class="thumbs" style="margin-top:8px">${photos.map(p => `<img src="${thumb(p, 300)}" alt="" loading="lazy">`).join("")}</div></div>` : ""}
     ${inputCard()}
     ${busy ? '<div class="busy"><div class="spin"></div>送っています</div>' : `<div class="card"><label class="f" style="margin-top:0">かかった時間（分）※入れると実績になります</label><input id="mins" type="number" inputmode="numeric" placeholder="例：25"></div><button class="btn" data-a="made" data-photo="1">今日これ作った（写真を撮る）</button>
@@ -582,7 +584,7 @@ const A = {
   eDel: e => { grab(); edit[e.dataset.t].splice(+e.dataset.i, 1); render() },
   editSave: () => { grab(); const d = dishOf(cur), e = edit; if (!e.name.trim()) return toast("名前を入れてください");
     const x = dishPayload(d, { name: e.name.trim(), kind: e.kind, cat: e.cat.trim(), stars: e.stars, mins: e.mins, servings: num(e.servings) || 2, bento: e.bento, freeze: e.freeze, want: e.want,
-      ingredients: e.ing.filter(g => g.name.trim()), steps: e.steps.map(t => t.trim()).filter(Boolean) });
+      ingredients: e.ing.filter(g => g.name.trim()), steps: e.steps.map(t => t.trim()).filter(Boolean), replaceSteps: true });
     edit = null; withBusy(async () => { await api("apply", { data: { dishes: [x] }, est: false }); toast("保存しました") }) },
   made: async e => { const id = e.dataset.id || cur, mins = ($("mins_" + id) || $("mins"))?.value; const ph = e.dataset.photo ? (await pickPhotos(false))[0] : null; if (e.dataset.photo && !ph) return;
     withBusy(async () => { await api("made", { dish: id, date: ymd(new Date()), photo: ph, mins }); toast("記録しました。材料を在庫から減らしました") }) },
