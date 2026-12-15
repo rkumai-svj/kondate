@@ -114,6 +114,36 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:8px 0 4px}
 .band.s{background:var(--acc-soft);color:var(--acc)}.band.u{background:var(--yolk-soft);color:var(--yolk)}
 .band span{font-size:10px;opacity:.8}.band i{font-style:normal;font-size:10px;border:1px solid currentColor;border-radius:99px;padding:0 5px}
 .band.add{background:none;border:1px dashed var(--line);color:var(--mut);justify-content:center}
+.wkbar{display:flex;align-items:center;gap:8px}
+.wkbar b{flex:1;font-family:var(--disp);font-size:26px;line-height:1.1}
+.ic{width:44px;height:44px;border-radius:50%;border:0;background:var(--card);color:var(--fg);font:inherit;font-size:20px;cursor:pointer;box-shadow:0 1px 2px #0001}
+.pill{height:44px;padding:0 16px;border-radius:99px;border:0;background:var(--card);color:var(--fg);font:inherit;font-weight:700;cursor:pointer;box-shadow:0 1px 2px #0001}
+.pill.on{background:var(--acc);color:#fff}
+.board{display:grid;gap:6px;touch-action:pan-y}
+.bh{font-size:12px;color:var(--mut);font-weight:700;align-self:end;padding-left:4px}
+.dy{border:0;border-radius:14px;background:var(--card);color:var(--fg);font-family:var(--disp);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;padding:0;box-shadow:0 1px 2px #0001;cursor:pointer}
+.dy b{font-size:20px}.dy span{font-size:12px;color:var(--mut);font-weight:700}
+.dy.sun span{color:var(--warn)}.dy.sat span{color:var(--p)}
+.dy.on{background:var(--acc);color:#fff}.dy.on span{color:#fff}
+.mn{border:0;border-radius:14px;background:var(--card);color:var(--fg);font:inherit;text-align:left;padding:6px 12px;display:flex;flex-direction:column;justify-content:center;gap:2px;box-shadow:0 1px 2px #0001;cursor:pointer;min-width:0}
+.mn b{font-family:var(--disp);font-size:16px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mn em{font-style:normal;color:var(--mut);font-size:14px}
+.mn small{color:var(--warn);font-size:11px;line-height:1.2}
+.mn.on{box-shadow:0 0 0 2px var(--acc)}
+.mn.an{background:none;border:2px dashed var(--line)}
+.bd{position:relative;border:0;border-radius:16px;font:inherit;padding:6px 4px 20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;text-align:center;min-width:0;word-break:break-all;line-height:1.25}
+.bd b{font-size:13px}.bd .nd{font-size:11px;opacity:.8}
+.bd.u{background:#dce8f6;color:#1e4f8a}.bd.s{background:#fbe4d0;color:#9a4a12}
+.bd.add{background:none;border:2px dashed var(--line);color:var(--mut);font-size:20px;padding:0}
+.bd.drag{outline:3px solid currentColor}
+.grip{position:absolute;left:0;right:0;bottom:0;height:22px;display:flex;justify-content:center;align-items:center;cursor:ns-resize;touch-action:none}
+.grip::after{content:"";width:34px;height:5px;border-radius:3px;background:currentColor;opacity:.55}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .bd.u{background:#1d2b3b;color:#9cc4f5}:root:not([data-theme="light"]) .bd.s{background:#3a2a1d;color:#f5b98a}}
+.mon{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.mh{text-align:center;font-size:12px;color:var(--mut);font-weight:700}
+.mc{min-height:60px;border-radius:14px;border:0;background:var(--card);color:var(--fg);font:inherit;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;box-shadow:0 1px 2px #0001}
+.mc.out{opacity:.35}.mc.on{background:var(--acc);color:#fff}.mc.wk{box-shadow:0 0 0 2px var(--acc)}
+.dots{display:flex;gap:3px;height:7px}.dots i{width:7px;height:7px;border-radius:50%;background:currentColor}.dots i.u{background:#3b6fb6}.dots i.s{background:#d0761e}
 </style>
 </head>
 <body>
@@ -229,7 +259,7 @@ function inputCard(){
 }
 
 // ---- 画面 ----
-const TITLES = { cook: "作る", week: "今週の献立", dish: "料理", detail: "料理", fridge: "冷蔵庫", buy: "買うもの", log: "記録", settings: "設定" };
+const TITLES = { cook: "作る", week: "献立", dish: "料理", detail: "料理", fridge: "冷蔵庫", buy: "買うもの", log: "記録", settings: "設定" };
 function render(){
   const m = $("main");
   document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", t.dataset.go === (view === "detail" ? "dish" : view === "cook" ? "week" : view)));
@@ -244,28 +274,38 @@ function setupView(){
     <input id="pw" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="合言葉">
     <button class="btn" style="margin-top:12px" data-a="login">はじめる</button></div>`;
 }
+// 献立＝週の板（2026-12-15 殿の手書きの紙から作り直し）。日〜土を縦に、左＝メイン、右＝汁と副菜の帯。月の画面から週を開く
+let wk0 = null, wkMode = "week", mon0 = null, dragEnd = 0;
+const addD = (s, n) => { const d = new Date(s + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) };
+const sunOf = s => addD(s, -new Date(s + "T00:00:00Z").getUTCDay());
+const blankDay = dt => ({ date: dt, dish: "", sides: "", soup: "", rice: "白米", bento: "", big: "", status: "確定", _new: 1 }); // _new＝まだ裏側に無い日（送る時に米も送る）
+const dropNew = keep => { S.plan = S.plan.filter(p => !p._new || p.date === keep) }; // 選ばずに閉じた空の日は手元から外す
+const inWeek = d => wk0 && d >= wk0 && d <= addD(wk0, 6);
 function weekView(){
-  const plan = S.plan.filter(p => p.date >= ymd(new Date())).sort((a, b) => a.date.localeCompare(b.date)); // 過ぎた日は出さない
-  $("sb").textContent = plan.length ? `${md(plan[0].date)}（${wd(plan[0].date)}）〜${md(plan[plan.length - 1].date)}（${wd(plan[plan.length - 1].date)}）・確定 ${plan.filter(p => p.status === "確定").length}/${plan.length}` : "";
+  const t = ymd(new Date()); if (!wk0) wk0 = sunOf(t);
   if (!S.dishes.length) return inputCard() + `<div class="card empty">料理がまだありません。<br>「料理」から入れると献立を組めます</div>`;
-  let h = "";
-  if (!plan.length) h += `<div class="card empty">まだ献立がありません</div><button class="btn" data-a="addToday">今日の分を入れる</button>`;
-  else {
-    const kc = plan.map(p => num(dishOf(p.dish)?.kcal)).filter(Boolean);
-    h += `<div class="card"><div class="row between"><b class="h2" style="margin:0">見通し</b>${plan.some(p => p.status === "案") ? '<span class="chip yolk">案の日は押して差し替え→「確定」</span>' : '<span class="chip">全部確定</span>'}</div>
-      <p class="meta" style="margin:4px 0 0">夕食の平均 ${kc.length ? Math.round(kc.reduce((a, b) => a + b, 0) / kc.length) : "—"} kcal（1人分・推定）</p></div>`;
-    const td = plan.find(p => p.date === ymd(new Date()));
-    if (!td) h += `<div class="card"><p class="h2">今日の献立がまだありません</p><button class="btn" data-a="addToday">今日の分を入れる</button></div>`;
-    const tdm = td && dishOf(td.dish), tdDone = tdm && S.made.some(m => m.dish === tdm.id && m.date === td.date);
-    if (td) h += `<div class="card" style="border-color:var(--acc)"><p class="h2">今日つくる</p><p style="margin:0 0 8px">${(() => { const xs = itemsOf(td).filter(x => x.label !== "米"), mk = xs.filter(x => !(x.r && x.r.idx)), out = xs.filter(x => x.r && x.r.idx);
-      return `<b>作る</b>　${esc(mk.map(x => x.name + (x.r && x.r.run.n > 1 ? `（${x.r.run.n}日分）` : "")).join("・") || "なし")}${out.length ? `<br><b>冷蔵庫から出す</b>　${esc(out.map(x => x.name).join("・"))}` : ""}` })()}</p><div class="grid2"><button class="btn" data-a="cook" data-date="${td.date}">作る画面を開く</button>${tdm ? (tdDone ? '<span class="chip" style="align-self:center;justify-self:center">作った✓</span>' : `<button class="btn ghost" data-a="made" data-id="${tdm.id}">作った</button>`) : ""}</div><button class="chip gray" data-a="swap" data-k="${td.date}|main" style="margin-top:8px">今日は気分じゃない → 替える</button></div>${String(cur).startsWith("swap:" + td.date + "|main") ? swapPicker(td, "main") : ""}`;
-    h += wishCard();
-    h += weekGrid(plan);
-    const sw = String(cur).startsWith("swap:") && plan.find(p => cur.startsWith("swap:" + p.date + "|"));
-    if (sw && !(sw === td && cur.endsWith("|main"))) h += swapPicker(sw, cur.split("|")[1]);
-    if (plan.some(p => p.status === "案")) h += `<button class="btn" data-a="confirm">残りを全部確定</button>`;
-  }
-  return S.plan.some(p => p.date >= ymd(new Date())) ? h : h + wishCard();
+  if (wkMode === "month") return monthView();
+  const dates = [...Array(7)].map((_, i) => addD(wk0, i));
+  $("sb").textContent = `${+dates[0].slice(0, 4)}年`;
+  let h = `<div class="wkbar"><b>${md(dates[0])} 〜 ${md(dates[6])}</b><button class="ic" data-a="wkNav" data-n="-1" aria-label="前の週">‹</button><button class="ic" data-a="wkNav" data-n="1" aria-label="次の週">›</button><button class="pill" data-a="wkMonth">月</button></div>`;
+  h += boardGrid(dates);
+  const sw = String(cur).startsWith("swap:") && S.plan.find(p => dates.includes(p.date) && cur.startsWith("swap:" + p.date + "|"));
+  if (sw) h += `<div id="picker">${swapPicker(sw, cur.split("|")[1])}</div>`;
+  if (dates.some(d => S.plan.find(p => p.date === d)?.status === "案")) h += `<button class="btn ghost" data-a="confirmWeek">この週の点線の日（AIの案）を確定</button>`;
+  const td = S.plan.find(p => p.date === t);
+  if (td && dates.includes(t)){ const tdm = dishOf(td.dish), tdDone = tdm && S.made.some(m => m.dish === tdm.id && m.date === td.date), xs = itemsOf(td).filter(x => x.label !== "米"), mk = xs.filter(x => !(x.r && x.r.idx)), out = xs.filter(x => x.r && x.r.idx);
+    h += `<div class="card"><p class="h2">今日つくる</p><p style="margin:0 0 8px"><b>作る</b>　${esc(mk.map(x => x.name + (x.r && x.r.run.n > 1 ? `（${x.r.run.n}日分）` : "")).join("・") || "なし")}${out.length ? `<br><b>冷蔵庫から出す</b>　${esc(out.map(x => x.name).join("・"))}` : ""}</p><div class="grid2"><button class="btn" data-a="cook" data-date="${td.date}">作る画面を開く</button>${tdm ? (tdDone ? '<span class="chip" style="align-self:center;justify-self:center">作った✓</span>' : `<button class="btn ghost" data-a="made" data-id="${tdm.id}">作った</button>`) : ""}</div></div>` }
+  return h + wishCard();
+}
+function monthView(){
+  if (!mon0) mon0 = addD(wk0, 3).slice(0, 8) + "01";
+  const y = +mon0.slice(0, 4), m = +mon0.slice(5, 7), last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10), t = ymd(new Date());
+  $("sb").textContent = `${y}年`;
+  let h = `<div class="wkbar"><b>${m}月</b><button class="ic" data-a="monNav" data-n="-1" aria-label="前の月">‹</button><button class="ic" data-a="monNav" data-n="1" aria-label="次の月">›</button><button class="pill on" data-a="wkMonth">月</button></div><div class="mon">${[..."日月火水木金土"].map(x => `<span class="mh">${x}</span>`).join("")}`;
+  for (let d = sunOf(mon0); d <= last; d = addD(d, 7)) for (let i = 0; i < 7; i++){ const x = addD(d, i), p = S.plan.find(q => q.date === x);
+    const dots = p ? [p.dish ? "m" : "", p.soup ? "u" : "", sidesOf(p).length ? "s" : ""].filter(Boolean) : [];
+    h += `<button class="mc ${x.slice(5, 7) != mon0.slice(5, 7) ? "out" : ""} ${x === t ? "on" : ""} ${d === wk0 ? "wk" : ""}" data-a="monPick" data-date="${x}" aria-label="${md(x)}の週を開く">${+x.slice(8)}<span class="dots">${dots.map(k => `<i class="${k}"></i>`).join("")}</span></button>` }
+  return h + `</div><p class="meta" style="margin:0">黒＝メイン・青＝汁・橙＝副菜。日を押すとその週の板</p>`;
 }
 // 作り置きの帯：同じ副菜・汁が続く日をひとまとめに。{ t:"s"|"u", name, start(作った日), dates:[表に出る日] }
 function bands(plan){
@@ -277,29 +317,26 @@ function bands(plan){
   }));
   return out;
 }
-const bandAt = (date, t, name) => bands(S.plan.filter(p => p.date >= ymd(new Date())).sort((a, b) => a.date.localeCompare(b.date))).find(b => b.t === t && bare(b.name) === bare(name) && b.dates.includes(date));
-// 曜日を縦に。左＝主菜、右＝副菜・汁の帯（作った日から食べ終わる日まで下へ伸びる）
-function weekGrid(plan){
-  const row = Object.fromEntries(plan.map((p, i) => [p.date, i + 1])), bs = bands(plan);
-  const lay = t => { const end = []; bs.filter(b => b.t === t).forEach(b => { const r0 = row[b.dates[0]]; let i = end.findIndex(e => e < r0); if (i < 0){ i = end.length; end.push(0) } end[i] = row[b.dates.at(-1)]; b.lane = i }); return Math.max(end.length, t === "s" ? 2 : 1) };
-  const sl = lay("s"), ul = lay("u"), col = (t, lane) => 3 + (t === "s" ? lane : sl + lane);
-  let g = `<div class="card" style="padding:10px 8px"><div class="wk" style="grid-template-columns:44px minmax(0,1fr) repeat(${sl + ul},52px)">
-    <span></span><span class="meta">主菜</span>${[...Array(sl)].map(() => '<span class="meta" style="text-align:center">副菜</span>').join("")}${[...Array(ul)].map(() => '<span class="meta" style="text-align:center">汁</span>').join("")}`;
+const bandAt = (date, t, name) => bands([...S.plan].sort((a, b) => a.date.localeCompare(b.date))).find(b => b.t === t && bare(b.name) === bare(name) && b.dates.includes(date));
+// 板：行＝日〜土。列＝メイン・汁の帯・副菜の帯。帯の下の取っ手を引くと何日食べるかが変わる（汁は2日・副菜は3日まで）
+function boardGrid(dates){
+  const t = ymd(new Date()), plan = dates.map(d => S.plan.find(p => p.date === d)).filter(Boolean);
+  const row = Object.fromEntries(dates.map((d, i) => [d, i + 2])), bs = bands(plan);
+  const lay = tt => { const end = []; bs.filter(b => b.t === tt).forEach(b => { const r0 = row[b.dates[0]]; let i = end.findIndex(e => e < r0); if (i < 0){ i = end.length; end.push(0) } end[i] = row[b.dates.at(-1)]; b.lane = i }); return Math.max(end.length, 1) };
+  const ul = lay("u"), sl = lay("s"), col = (tt, lane) => 3 + (tt === "u" ? lane : ul + lane);
+  let g = `<div class="board" style="grid-template-columns:48px minmax(0,1.5fr) repeat(${ul + sl},minmax(0,1fr));grid-template-rows:18px repeat(7,64px)"><span></span><span class="bh">メイン</span>${'<span class="bh">汁物</span>'.repeat(ul)}${'<span class="bh">副菜</span>'.repeat(sl)}`;
   const used = new Set();
   bs.forEach(b => { const r0 = row[b.dates[0]], n = b.dates.length, c = col(b.t, b.lane), first = b.start === b.dates[0];
     b.dates.forEach(d => used.add(row[d] + ":" + c));
-    const tag = !first ? `${md(b.start)}の残り` : n > 1 ? `${n}日分` : "";
-    g += `<button class="band ${b.t}" style="grid-row:${r0 + 1}/span ${n};grid-column:${c}" data-a="swap" data-k="${b.dates[0]}|${b.t === "u" ? "soup" : "s:" + b.name}"><b>${esc(b.name)}</b>${tag ? `<span>${tag}</span>` : ""}${first ? "<i>作る</i>" : ""}</button>` });
-  plan.forEach(p => {
-    const d = dishOf(p.dish) || { name: p.dish || "（未定）" }, r = row[p.date] + 1;
-    g += `<button class="wd ${p.date === ymd(new Date()) ? "on" : ""}" style="grid-row:${r};grid-column:1" data-a="cook" data-date="${p.date}"><b>${wd(p.date)}</b><span>${md(p.date)}</span></button>
-      <div class="wm" style="grid-row:${r};grid-column:2"><span class="dish" data-a="dayOpen" data-date="${p.date}" style="cursor:pointer">${esc(d.name)}</span>
-        <span class="meta">${d.id ? minsTxt(d) : ""}${p.rice && p.rice !== "なし" ? "・" + esc(p.rice) : ""}</span>
-        <div class="row" style="gap:4px">${p.status === "案" ? `<button class="chip yolk" data-a="confirm" data-date="${p.date}">案→確定</button>` : ""}<button class="chip gray" data-a="swap" data-k="${p.date}|main">替える</button>${p.big ? '<span class="chip yolk">多め</span>' : ""}${p.bento ? '<span class="chip yolk">弁当</span>' : ""}</div>
-        ${short(p).length ? `<span style="color:var(--warn);font-size:12px">足りない：${short(p).map(x => esc(x.name)).join("・")}</span>` : ""}</div>`;
-    for (let i = 0; i < sl + ul; i++){ const c = 3 + i; if (!used.has(row[p.date] + ":" + c)) g += `<button class="band add" style="grid-row:${r};grid-column:${c}" data-a="swap" data-k="${p.date}|${i < sl ? "new" : "soup"}">＋</button>` }
+    let free = 0; while (r0 + n + free <= 8 && !bs.some(o => o !== b && o.t === b.t && o.lane === b.lane && row[o.dates[0]] === r0 + n + free)) free++;
+    const max = first ? Math.min(b.t === "u" ? 2 : 3, n + free) : n;
+    g += `<button class="bd ${b.t}" style="grid-row:${r0}/span ${n};grid-column:${c}" data-a="swap" data-k="${b.dates[0]}|${b.t === "u" ? "soup" : "s:" + esc(b.name)}"><b>${esc(b.name)}</b><span class="nd">${!first ? md(b.start) + "の残り" : n + "日分"}</span>${first ? `<span class="grip" data-grip="1" data-date="${b.dates[0]}" data-t="${b.t}" data-name="${esc(b.name)}" data-n="${n}" data-max="${max}" data-r="${r0}" aria-label="何日食べるかを引いて変える"></span>` : ""}</button>` });
+  dates.forEach(dt => { const p = plan.find(q => q.date === dt), r = row[dt], i = r - 2, d = p && (dishOf(p.dish) || (p.dish ? { name: p.dish } : null)), sh = p ? short(p) : [];
+    g += `<button class="dy ${i === 0 ? "sun" : i === 6 ? "sat" : ""} ${dt === t ? "on" : ""}" style="grid-row:${r};grid-column:1" ${p && !p._new ? `data-a="cook" data-date="${dt}"` : ""}><span>${"日月火水木金土"[i]}</span><b>${+dt.slice(8)}</b></button>`;
+    g += `<button class="mn ${dt === t ? "on" : ""} ${p && p.status === "案" ? "an" : ""}" style="grid-row:${r};grid-column:2" data-a="swap" data-k="${dt}|main">${d ? `<b>${esc(d.name)}</b>` : '<em>メインを入れる</em>'}${sh.length ? `<small>足りない：${sh.map(x => esc(x.name)).join("・")}</small>` : ""}</button>`;
+    for (let i2 = 0; i2 < ul + sl; i2++){ const c = 3 + i2; if (!used.has(r + ":" + c)) g += `<button class="bd add" style="grid-row:${r};grid-column:${c}" data-a="swap" data-k="${dt}|${i2 < ul ? "soup" : "new"}" aria-label="${md(dt)}に${i2 < ul ? "汁物" : "副菜"}を足す">＋</button>` }
   });
-  return g + `</div><p class="meta" style="margin:8px 0 0">帯の頭＝作る日。下へ伸びている日は冷蔵庫から出すだけ。曜日を押すと作る画面</p></div>`;
+  return g + `</div>`;
 }
 function wishCard(){
   const W = (() => { try { return JSON.parse(S.settings.wishes || "[]") } catch (_) { return [] } })();
@@ -352,7 +389,7 @@ function swapPicker(p, k){
   const list = S.dishes.filter(d => kindOf(d) === want && !sk.has(d.id) && (!q || d.name.includes(q) || (d.cat || "").includes(q)))
     .sort(SORT[so] || SORT.久しぶり);
   return `<div class="card"><p class="h2">${md(p.date)}（${wd(p.date)}）${title}</p>${span}${contRow}
-    ${main ? `<button class="btn" data-a="quick" data-date="${p.date}" style="margin-bottom:8px">時間がない・疲れた → 短く作れる料理に</button><button class="btn ghost small" data-a="pick" data-date="${p.date}" data-k="main" data-name="作らない（外食・買う）" style="margin-bottom:8px">この日は作らない（外食・買う）</button>` : ""}${free}
+    ${main && !p._new ? `<button class="btn" data-a="quick" data-date="${p.date}" style="margin-bottom:8px">時間がない・疲れた → 短く作れる料理に</button><button class="btn ghost small" data-a="pick" data-date="${p.date}" data-k="main" data-name="作らない（外食・買う）" style="margin-bottom:8px">この日は作らない（外食・買う）</button>` : ""}${free}
     <div class="row" style="margin-bottom:6px"><span class="meta">今の気分で並べる</span>${Object.keys(SORT).map(k => `<button class="chip ${k === so ? "" : "gray"}" data-a="swapSort" data-v="${k}">${k}</button>`).join("")}</div>
     <input id="swapq" placeholder="料理名・種類で探す" value="${esc(q)}">${list.length ? "" : `<p class="meta">「${want}」の料理がまだありません。上の欄に書くか、料理タブで種類を「${want}」にしてください</p>`}
     <div class="picker list" style="margin-top:8px">${list.map(d => `<div class="row between check" data-a="pick" data-date="${p.date}" data-k="${k}" data-id="${d.id}"><span class="nm">${esc(d.name)}</span><span class="why">${esc(d.cat)}・${minsTxt(d)}${so === "冷蔵庫にある" ? "・材料" + Math.round(haveN(d) * 100) + "%あり" : so === "さっぱり" || so === "がっつり" ? "・" + (num(d.kcal) || "—") + "kcal" : ""}・${d.last ? "最後 " + md(d.last) : "まだ"}</span></div>`).join("")}</div>
@@ -539,8 +576,14 @@ const A = {
     withBusy(async () => { await api("made", { dish: id, date: ymd(new Date()), photo: ph, mins }); toast("記録しました。材料を在庫から減らしました") }) },
   addDishPhoto: async () => { const ph = (await pickPhotos(false))[0]; if (ph) withBusy(() => api("photo", { dish: cur, photo: ph })) },
   fixDish: () => { const d = dishOf(cur); openInput("dish", "", { name: d.name, kind: kindOf(d), cat: d.cat, steps: JSON.parse(d.steps || "[]"), ingredients: S.ing.filter(g => g.dish === d.id).map(({ name, qty, unit }) => ({ name, qty, unit })), servings: d.servings }) },
-  swap: e => { const k = "swap:" + e.dataset.k; cur = cur === k ? null : k; ls.set("swapq", ""); render() },
-  closeSwap: () => { cur = null; render() },
+  swap: e => { if (Date.now() - dragEnd < 500) return; const dt = e.dataset.k.split("|")[0]; dropNew(dt); if (!S.plan.some(p => p.date === dt)) S.plan.push(blankDay(dt));
+    const k = "swap:" + e.dataset.k; cur = cur === k ? null : k; ls.set("swapq", ""); render(); if (cur) setTimeout(() => $("picker")?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 30) },
+  wkNav: e => { wk0 = addD(wk0, 7 * +e.dataset.n); cur = null; dropNew(); render() },
+  wkMonth: () => { dropNew(); wkMode = wkMode === "month" ? "week" : "month"; mon0 = addD(wk0, 3).slice(0, 8) + "01"; cur = null; render() },
+  monNav: e => { const y = +mon0.slice(0, 4), m = +mon0.slice(5, 7) - 1 + +e.dataset.n; mon0 = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10); render() },
+  confirmWeek: () => { S.plan.filter(p => inWeek(p.date) && p.status === "案").forEach(p => { p.status = "確定"; api("confirm", { date: p.date }).then(render, () => {}) }); render() },
+  monPick: e => { wk0 = sunOf(e.dataset.date); wkMode = "week"; render() },
+  closeSwap: () => { cur = null; dropNew(); render() },
   swapSort: e => { ls.set("swapsort", e.dataset.v); render() },
   pick: e => { const p = S.plan.find(x => x.date === e.dataset.date), k = e.dataset.k, sides = sidesOf(p);
     const name = e.dataset.free ? $("freeside").value.trim() : e.dataset.name || dishOf(e.dataset.id)?.name;
@@ -548,7 +591,7 @@ const A = {
     // 作り置きの帯の品を替える・外す → 帯の全部の日に
     const bd = k === "soup" ? p.soup && bandAt(p.date, "u", p.soup) : /^\d+$/.test(k) ? bandAt(p.date, "s", sides[+k]) : null;
     if (bd && bd.dates.length > 1){ const old = bd.name; cur = null;
-      bd.dates.forEach(dt => { const q = S.plan.find(x => x.date === dt);
+      bd.dates.filter(inWeek).forEach(dt => { const q = S.plan.find(x => x.date === dt);
         if (bd.t === "u"){ q.soup = e.dataset.del ? "" : name; q.status = "確定"; api("setDay", { date: dt, soup: q.soup }).then(render, () => {}) }
         else { const s = sidesOf(q).flatMap(x => bare(x) === bare(old) ? (e.dataset.del ? [] : [name]) : [x]); q.sides = s.join("・"); q.status = "確定"; api("setDay", { date: dt, sides: q.sides }).then(render, () => {}) } });
       return render() }
@@ -558,20 +601,24 @@ const A = {
     else if (e.dataset.del) sides.splice(+k, 1);
     else if (k === "new") sides.push(name); else sides[+k] = name;
     p.sides = sides.join("・"); p.status = "確定"; cur = null; // 手で選んだ日は確定（裏側も同じ）
-    if (k === "main" && name && name.startsWith("作らない")){ Object.assign(p, { sides: "", soup: "", rice: "なし" }); render(); return api("setDay", { date: p.date, dish: p.dish, sides: "", soup: "", rice: "なし" }).then(render, () => {}) } // 作らない日は副菜・汁も外す（買うものから消える）
+    if (k === "main" && name && name.startsWith("作らない")){ Object.assign(p, { sides: "", soup: "", rice: "なし" }); delete p._new; render(); return api("setDay", { date: p.date, dish: p.dish, sides: "", soup: "", rice: "なし" }).then(render, () => {}) } // 作らない日は副菜・汁も外す（買うものから消える）
     render();
     const f = k === "main" ? "dish" : k === "soup" || k === "rice" ? k : "sides"; // 変えた欄だけ送る（相手の変更を戻さない）
-    api("setDay", { date: p.date, [f]: f === "dish" ? p.dish : p[f] || "" }).then(render, () => {}) },
+    const body = p._new ? { date: p.date, dish: p.dish, sides: p.sides, soup: p.soup, rice: p.rice || "白米" } : { date: p.date, [f]: f === "dish" ? p.dish : p[f] || "" }; delete p._new;
+    api("setDay", body).then(render, () => {}) },
   // 作り置きを何日食べるか：作る日から n 日に同じ名前を入れ、それより先の続きは外す
   span: e => { const p = S.plan.find(x => x.date === e.dataset.date), k = e.dataset.k, n = +e.dataset.n, t = k === "soup" ? "u" : "s";
     const name = t === "u" ? p.soup : sidesOf(p)[+k], bd = bandAt(p.date, t, name); if (!bd) return;
     const days = []; let dt = bd.dates[0];
-    for (let i = 0; i < Math.max(n, bd.dates.length); i++){ const q = S.plan.find(x => x.date === dt); if (!q) break; days.push(q); dt = new Date(dt + "T00:00:00Z"); dt.setUTCDate(dt.getUTCDate() + 1); dt = dt.toISOString().slice(0, 10) }
+    for (let i = 0; i < Math.max(n, bd.dates.length); i++){ let q = S.plan.find(x => x.date === dt); if (!q){ if (i >= n) break; q = blankDay(dt); S.plan.push(q) } days.push(q); dt = new Date(dt + "T00:00:00Z"); dt.setUTCDate(dt.getUTCDate() + 1); dt = dt.toISOString().slice(0, 10) }
     if (days.length < n) toast("その先の日の献立がまだありません");
     cur = null;
-    days.forEach((q, i) => { const on = i < n, has = t === "u" ? bare(q.soup) === bare(name) : sidesOf(q).some(x => bare(x) === bare(name)); if (on === has) return;
-      if (t === "u"){ q.soup = on ? name : ""; api("setDay", { date: q.date, soup: q.soup }).then(render, () => {}) }
-      else { q.sides = (on ? [...sidesOf(q), name] : sidesOf(q).filter(x => bare(x) !== bare(name))).join("・"); api("setDay", { date: q.date, sides: q.sides }).then(render, () => {}) }
+    let stop = false;
+    days.forEach((q, i) => { const on = i < n, has = t === "u" ? bare(q.soup) === bare(name) : sidesOf(q).some(x => bare(x) === bare(name)); if (stop || on === has) return;
+      if (on && t === "u" && q.soup){ stop = true; return toast(`${md(q.date)}は別の汁（${q.soup}）が入っています`) } // 別の汁を黙って上書きしない
+      const nw = q._new ? { rice: q.rice || "白米", dish: q.dish } : {}; delete q._new;
+      if (t === "u"){ q.soup = on ? name : ""; api("setDay", { date: q.date, soup: q.soup, ...nw }).then(render, () => {}) }
+      else { q.sides = (on ? [...sidesOf(q), name] : sidesOf(q).filter(x => bare(x) !== bare(name))).join("・"); api("setDay", { date: q.date, sides: q.sides, ...nw }).then(render, () => {}) }
       q.status = "確定" });
     render() },
   addToday: () => { const t = ymd(new Date()); if (!S.plan.some(p => p.date === t)) S.plan.push({ date: t, dish: "", sides: "", soup: "", rice: "白米", bento: "", big: "", status: S.plan[0]?.status || "確定" });
@@ -598,6 +645,16 @@ document.addEventListener("click", e => {
   const a = e.target.closest("[data-a]"); if (a && A[a.dataset.a] && !busy) A[a.dataset.a](a);
 });
 document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches(".item,.check")) e.target.click() });
+// 帯の取っ手：引いた分だけ日数を変える（離した時に span と同じ処理）
+let drag = null;
+document.addEventListener("pointerdown", e => { const g = e.target.closest("[data-grip]"); if (!g || busy) return; e.preventDefault(); const el = g.closest(".bd"), n = +g.dataset.n;
+  drag = { g, el, y: e.clientY, n0: n, n, max: +g.dataset.max, h: el.getBoundingClientRect().height / n + 6 }; el.classList.add("drag"); try{ g.setPointerCapture(e.pointerId) }catch(_){} });
+document.addEventListener("pointermove", e => { if (!drag) return; const n = Math.max(1, Math.min(drag.max, drag.n0 + Math.round((e.clientY - drag.y) / drag.h)));
+  if (n !== drag.n){ drag.n = n; drag.el.style.gridRow = `${drag.g.dataset.r}/span ${n}`; drag.el.querySelector(".nd").textContent = n + "日分" } });
+const dragDone = () => { if (!drag) return; const { g, n, n0 } = drag; drag.el.classList.remove("drag"); drag = null; dragEnd = Date.now(); if (n === n0) return;
+  const p = S.plan.find(x => x.date === g.dataset.date); if (!p) return; const k = g.dataset.t === "u" ? "soup" : String(sidesOf(p).findIndex(x => bare(x) === bare(g.dataset.name)));
+  A.span({ dataset: { date: g.dataset.date, k, n: String(n) } }) };
+document.addEventListener("pointerup", dragDone); document.addEventListener("pointercancel", dragDone);
 function onSearch(e){
   if (e.isComposing || !["q", "swapq"].includes(e.target.id)) return; // 日本語の変換中は描き直さない
   const id = e.target.id, p = e.target.selectionStart; ls.set(id, e.target.value); render();
