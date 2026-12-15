@@ -131,6 +131,8 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:8px 0 4px}
 .mn small{color:var(--warn);font-size:11px;line-height:1.2}
 .mn.on{box-shadow:0 0 0 2px var(--acc)}
 .mn.an{background:none;border:2px dashed var(--line)}
+.dy.off{background:var(--line);color:var(--mut);text-decoration:line-through}.dy.off span{color:var(--mut)}
+.mn.off{background:none;border:2px dashed var(--line);color:var(--mut);flex-direction:row;align-items:center;justify-content:space-between}.mn.off b{color:var(--mut)}.mn.off small{color:var(--mut)}
 .bd{position:relative;border:0;border-radius:16px;font:inherit;padding:6px 4px 20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;text-align:center;min-width:0;word-break:break-all;line-height:1.25}
 .bd b{font-size:13px}.bd .nd{font-size:11px;opacity:.8}
 .bd.u{background:#dce8f6;color:#1e4f8a}.bd.s{background:#fbe4d0;color:#9a4a12}
@@ -286,6 +288,7 @@ function setupView(){
 let wk0 = null, wkMode = "week", mon0 = null, dragEnd = 0;
 const addD = (s, n) => { const d = new Date(s + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) };
 const sunOf = s => addD(s, -new Date(s + "T00:00:00Z").getUTCDay());
+const OFF = "作らない（外食・買う）", isOff = p => !!p && String(p.dish || "").startsWith("作らない");
 const blankDay = dt => ({ date: dt, dish: "", sides: "", soup: "", rice: "白米", bento: "", big: "", status: "確定", _new: 1 }); // _new＝まだ裏側に無い日（送る時に米も送る）
 const dropNew = keep => { S.plan = S.plan.filter(p => !p._new || p.date === keep) }; // 選ばずに閉じた空の日は手元から外す
 const inWeek = d => wk0 && d >= wk0 && d <= addD(wk0, 6);
@@ -339,8 +342,9 @@ function boardGrid(dates){
     let free = 0; while (r0 + n + free <= 8 && !bs.some(o => o !== b && o.t === b.t && o.lane === b.lane && row[o.dates[0]] === r0 + n + free)) free++;
     const max = first ? Math.min(b.t === "u" ? 2 : 3, n + free) : n;
     g += `<button class="bd ${b.t}" style="grid-row:${r0}/span ${n};grid-column:${c}" data-a="swap" data-k="${b.dates[0]}|${b.t === "u" ? "soup" : "s:" + esc(b.name)}"><b>${esc(b.name)}</b><span class="nd">${!first ? md(b.start) + "の残り" : n + "日分"}</span>${first ? `<span class="grip" data-grip="1" data-date="${b.dates[0]}" data-t="${b.t}" data-name="${esc(b.name)}" data-n="${n}" data-max="${max}" data-r="${r0}" aria-label="何日食べるかを引いて変える"></span>` : ""}</button>` });
-  dates.forEach(dt => { const p = plan.find(q => q.date === dt), r = row[dt], i = r - 2, d = p && (dishOf(p.dish) || (p.dish ? { name: p.dish } : null)), sh = p ? short(p) : [];
-    g += `<button class="dy ${i === 0 ? "sun" : i === 6 ? "sat" : ""} ${dt === t ? "on" : ""}" style="grid-row:${r};grid-column:1" ${p && !p._new ? `data-a="cook" data-date="${dt}"` : ""}><span>${"日月火水木金土"[i]}</span><b>${+dt.slice(8)}</b></button>`;
+  dates.forEach(dt => { const p = plan.find(q => q.date === dt), r = row[dt], i = r - 2, d = p && (dishOf(p.dish) || (p.dish ? { name: p.dish } : null)), sh = p ? short(p) : [], off = isOff(p);
+    g += `<button class="dy ${i === 0 ? "sun" : i === 6 ? "sat" : ""} ${dt === t ? "on" : ""} ${off ? "off" : ""}" style="grid-row:${r};grid-column:1" data-a="offDay" data-date="${dt}" aria-label="${md(dt)}を${off ? "作る日に戻す" : "作らない日（外食）にする"}"><span>${"日月火水木金土"[i]}</span><b>${+dt.slice(8)}</b></button>`;
+    if (off){ g += `<button class="mn off" style="grid-row:${r};grid-column:2/span ${1 + ul + sl}" data-a="offDay" data-date="${dt}"><b>外食・作らない</b><small>曜日か ここを押すと戻ります</small></button>`; return }
     g += `<button class="mn ${dt === t ? "on" : ""} ${p && p.status === "案" ? "an" : ""}" style="grid-row:${r};grid-column:2" data-a="swap" data-k="${dt}|main">${d ? `<b>${esc(d.name)}</b>` : '<em>メインを入れる</em>'}${sh.length ? `<small>足りない：${sh.map(x => esc(x.name)).join("・")}</small>` : ""}</button>`;
     for (let i2 = 0; i2 < ul + sl; i2++){ const c = 3 + i2; if (!used.has(r + ":" + c)) g += `<button class="bd add" style="grid-row:${r};grid-column:${c}" data-a="swap" data-k="${dt}|${i2 < sl ? "new" : "soup"}" aria-label="${md(dt)}に${i2 < sl ? "副菜" : "汁物"}を足す">＋</button>` }
   });
@@ -632,6 +636,12 @@ const A = {
   addToday: () => { const t = ymd(new Date()); if (!S.plan.some(p => p.date === t)) S.plan.push({ date: t, dish: "", sides: "", soup: "", rice: "白米", bento: "", big: "", status: S.plan[0]?.status || "確定" });
     cur = "swap:" + t + "|main"; render(); api("setDay", { date: t, dish: "", sides: "", soup: "", rice: "白米" }).then(render, () => {}) },
   cook: e => { cur = e.dataset.date; draft = null; go("cook") },
+  // 曜日を押す＝この日は作らない（外食など・2人とも）。もう一度押すと前の献立に戻す
+  offDay: e => { const dt = e.dataset.date; let p = S.plan.find(x => x.date === dt); cur = null;
+    if (isOff(p)){ const o = ls.get("off:" + dt, null) || { dish: "", sides: "", soup: "", rice: "白米" }; localStorage.removeItem("off:" + dt); Object.assign(p, o, { status: "確定" }); render(); toast(md(dt) + " を作る日に戻しました"); return api("setDay", { date: dt, ...o }).then(render, () => {}) }
+    if (!p){ p = blankDay(dt); S.plan.push(p) }
+    ls.set("off:" + dt, { dish: p.dish || "", sides: p.sides || "", soup: p.soup || "", rice: p.rice || "白米" });
+    Object.assign(p, { dish: OFF, sides: "", soup: "", rice: "なし", status: "確定" }); delete p._new; render(); toast(md(dt) + " は作らない日にしました"); api("setDay", { date: dt, dish: OFF, sides: "", soup: "", rice: "なし" }).then(render, () => {}) },
   teach: e => openInput("dish", e.dataset.n + " の作り方："),
   quick: e => { cur = null; withBusy(async () => { await api("quick", { date: e.dataset.date }, { queue: false }); toast("短く作れる料理に替えました") }) },
   confirm: e => { const d = e.dataset.date; S.plan.forEach(p => { if (!d || p.date === d) p.status = "確定" }); render(); api("confirm", d ? { date: d } : {}).then(render, () => {}) },
