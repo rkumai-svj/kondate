@@ -144,6 +144,14 @@ label.f{display:block;font-size:13px;color:var(--mut);margin:8px 0 4px}
 .mc{min-height:60px;border-radius:14px;border:0;background:var(--card);color:var(--fg);font:inherit;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;box-shadow:0 1px 2px #0001}
 .mc.out{opacity:.35}.mc.on{background:var(--acc);color:#fff}.mc.wk{box-shadow:0 0 0 2px var(--acc)}
 .dots{display:flex;gap:3px;height:7px}.dots i{width:7px;height:7px;border-radius:50%;background:currentColor}.dots i.u{background:#3b6fb6}.dots i.s{background:#d0761e}
+.swr{background:none;border-radius:10px;position:relative;overflow:hidden;margin:2px 0}
+.swr.on{background:var(--warn)}.swr:not(.on)::after{display:none}
+.swr::after{content:"消す";position:absolute;right:14px;top:50%;transform:translateY(-50%);color:#fff;font-weight:700;font-size:13px;z-index:0}
+.sw{position:relative;z-index:1;background:var(--card);touch-action:pan-y;transition:transform .15s}
+.sw.st{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid var(--line)}
+.swr .check{border-bottom:0;padding-left:4px;padding-right:4px}
+.undo{display:flex;align-items:center;gap:6px}.undo button{background:none;border:0;color:var(--yolk);font:inherit;font-weight:700;cursor:pointer;padding:4px 6px}
+@media (prefers-reduced-motion:reduce){.sw{transition:none}}
 </style>
 </head>
 <body>
@@ -488,7 +496,7 @@ function fridgeView(){
   $("sb").textContent = st.length ? `${st.length}品・最後に入れた ${md([...st].sort((a, b) => b.updated.localeCompare(a.updated))[0].updated)}` : "";
   let h = draft ? inputCard() : `<div class="grid2"><button class="btn" data-a="input" data-k="buy">買った</button><button class="btn ghost" data-a="input" data-k="adjust">在庫を直す</button></div>`;
   if (soon.length) h += `<div class="card"><div class="row between"><p class="h2" style="margin:0">早めに使う</p><span class="chip warn">${soon.length}つ</span></div>${soon.map(s => { const n = daysTo(s.expires); return `<div class="check"><span class="nm">${esc(s.name)}</span><span class="why"><span class="chip ${n <= 1 ? "warn" : "yolk"}">${n < 0 ? "期限切れ" : n === 0 ? "今日まで" : "あと" + n + "日"}${s.est ? "（目安）" : ""}</span><br>${used.has(s.name.replace(/\s/g, "")) ? "献立で使う" : "献立に入っていない→組み直す"}</span></div>` }).join("")}</div>`;
-  h += GROUPS.map(g => { const xs = st.filter(s => (GROUPS.includes(s.group) ? s.group : "その他") === g); return xs.length ? `<div class="card"><p class="h2">${g}</p><div class="row">${xs.map(s => `<span class="chip ${s.level === "ない" ? "warn" : s.level === "少ない" ? "yolk" : "gray"}">${esc(s.name)} ${s.level ? esc(s.level) : esc(s.qty) + esc(s.unit)}${s.expires ? "・" + md(s.expires) + (s.est ? "目安" : "") : ""}</span>`).join("")}</div></div>` : "" }).join("");
+  h += GROUPS.map(g => { const xs = st.filter(s => (GROUPS.includes(s.group) ? s.group : "その他") === g); return xs.length ? `<div class="card"><p class="h2">${g}</p>${xs.map(s => `<div class="swr"><div class="sw st" data-swipe="stock" data-n="${esc(s.name)}"><span class="nm">${esc(s.name)}</span><span class="why"><span class="chip ${s.level === "ない" ? "warn" : s.level === "少ない" ? "yolk" : "gray"}">${s.level ? esc(s.level) : esc(s.qty) + esc(s.unit) || "あり"}</span>${s.expires ? " " + md(s.expires) + (s.est ? "目安" : "") : ""}</span></div></div>`).join("")}</div>` : "" }).join("") + (st.length ? `<p class="meta" style="margin:0">左にスワイプで消せます</p>` : "");
   return h + (st.length ? "" : `<div class="card empty">冷蔵庫は空です。「買った」から入れてください</div>`);
 }
 function buyView(){
@@ -499,7 +507,7 @@ function buyView(){
   const goneCard = gone.length ? `<div class="card" style="border-color:var(--warn)"><p class="h2" style="color:var(--warn)">消したもの（献立では使う）</p>${gone.map(x => `<div class="row between" style="flex-wrap:nowrap;padding:6px 0"><span><b style="color:var(--warn)">${esc(x.name)}</b> <span class="meta">${esc(x.qty)}・${esc(x.for)}</span></span><button class="chip" data-a="buyBack" data-n="${esc(x.name)}">戻す</button></div>`).join("")}</div>` : "";
   if (!b.length) return add + `<div class="card empty">買うものはありません（献立を組むと出ます）</div>` + goneCard + (draft ? inputCard() : "");
   return add +
-    GROUPS.map(g => { const xs = b.filter(x => (GROUPS.includes(x.group) ? x.group : "その他") === g); return xs.length ? `<div class="card"><p class="h2">${g}</p>${xs.map(x => `<div class="check ${x.done ? "done" : ""}" role="checkbox" aria-checked="${!!x.done}" tabindex="0" data-a="buyDone" data-n="${esc(x.name)}"><div class="box"></div><span class="nm">${esc(x.name)} ${x.qty ? esc(x.qty) + esc(x.unit) : ""}</span><span class="why">${esc(x.for)}</span><button class="chip gray" data-a="buyDel" data-n="${esc(x.name)}" aria-label="消す">✕</button></div>`).join("")}</div>` : "" }).join("") + goneCard +
+    GROUPS.map(g => { const xs = b.filter(x => (GROUPS.includes(x.group) ? x.group : "その他") === g); return xs.length ? `<div class="card"><p class="h2">${g}</p>${xs.map(x => `<div class="swr"><div class="sw check ${x.done ? "done" : ""}" data-swipe="buy" role="checkbox" aria-checked="${!!x.done}" tabindex="0" data-a="buyDone" data-n="${esc(x.name)}"><div class="box"></div><span class="nm">${esc(x.name)} ${x.qty ? esc(x.qty) + esc(x.unit) : ""}</span><span class="why">${esc(x.for)}</span><button class="chip gray" data-a="buyDel" data-n="${esc(x.name)}" aria-label="消す">✕</button></div></div>`).join("")}</div>` : "" }).join("") + `<p class="meta" style="margin:0">左にスワイプでも消せます</p>` + goneCard +
     (draft ? inputCard() : `<button class="btn ghost" data-a="boughtToFridge">チェックしたものを冷蔵庫へ入れる</button>`);
 }
 function logView(){
@@ -642,6 +650,7 @@ const A = {
 function go(v){ view = v; render(); window.scrollTo(0, 0) }
 document.addEventListener("click", e => {
   const g = e.target.closest("[data-go]"); if (g){ draft = null; edit = null; cur = g.dataset.go === "detail" ? cur : null; go(g.dataset.go); return }
+  if (Date.now() - dragEnd < 400) return; // スワイプ・取っ手を離した直後の押しは数えない
   const a = e.target.closest("[data-a]"); if (a && A[a.dataset.a] && !busy) A[a.dataset.a](a);
 });
 document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches(".item,.check")) e.target.click() });
@@ -655,6 +664,21 @@ const dragDone = () => { if (!drag) return; const { g, n, n0 } = drag; drag.el.c
   const p = S.plan.find(x => x.date === g.dataset.date); if (!p) return; const k = g.dataset.t === "u" ? "soup" : String(sidesOf(p).findIndex(x => bare(x) === bare(g.dataset.name)));
   A.span({ dataset: { date: g.dataset.date, k, n: String(n) } }) };
 document.addEventListener("pointerup", dragDone); document.addEventListener("pointercancel", dragDone);
+// 左にスワイプで消す（冷蔵庫の在庫・買うもの）。在庫は「戻す」を6秒出す
+let sw = null;
+document.addEventListener("pointerdown", e => { const r = e.target.closest("[data-swipe]"); if (!r || busy || e.target.closest("button")) return; sw = { r, x: e.clientX, y: e.clientY, dx: 0, on: false } });
+document.addEventListener("pointermove", e => { if (!sw) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+  if (!sw.on){ if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)){ sw = null; return } if (dx < -10){ sw.on = true; sw.r.parentElement.classList.add("on"); try{ sw.r.setPointerCapture(e.pointerId) }catch(_){} } else return }
+  sw.dx = Math.min(0, dx); sw.r.style.transition = "none"; sw.r.style.transform = `translateX(${sw.dx}px)` });
+const swDone = () => { if (!sw) return; const { r, dx, on } = sw; sw = null; if (!on) return; dragEnd = Date.now(); r.style.transition = "";
+  if (dx > -Math.min(110, r.offsetWidth * .3)){ r.style.transform = ""; setTimeout(() => r.parentElement.classList.remove("on"), 160); return }
+  r.style.transform = "translateX(-100%)"; const n = r.dataset.n;
+  if (r.dataset.swipe === "buy") return setTimeout(() => A.buyDel({ dataset: { n } }), 150);
+  const old = S.stock.find(x => x.name === n); S.stock = S.stock.filter(x => x.name !== n); setTimeout(render, 150);
+  const rm = api("apply", { data: { stock: [{ op: "remove", name: n }] } }).then(render, () => {}); // 戻すは消すが届いてから送る（順番が逆だと消える）
+  undoBar(`${n} を消しました`, () => { if (!old) return; S.stock.push(old); render(); rm.then(() => api("apply", { data: { stock: [{ op: "set", name: old.name, qty: old.qty, unit: old.unit, level: old.level, group: old.group, expires: old.expires, est: !!old.est }] } })).then(render, () => {}) }) };
+document.addEventListener("pointerup", swDone); document.addEventListener("pointercancel", swDone);
+function undoBar(t, f){ document.querySelector(".undo")?.remove(); const e = document.createElement("div"); e.className = "toast undo"; e.textContent = t + "　"; const b = document.createElement("button"); b.textContent = "戻す"; b.onclick = () => { e.remove(); f() }; e.append(b); document.body.append(e); setTimeout(() => e.remove(), 6000) }
 function onSearch(e){
   if (e.isComposing || !["q", "swapq"].includes(e.target.id)) return; // 日本語の変換中は描き直さない
   const id = e.target.id, p = e.target.selectionStart; ls.set(id, e.target.value); render();
